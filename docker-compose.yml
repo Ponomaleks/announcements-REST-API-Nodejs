@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:18-alpine3.24
+    container_name: listings_db
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - POSTGRES_DB=${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - listings_network
+  
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: listings_api
+    command: sh -c "npx prisma generate && npx prisma migrate deploy && npm run dev"
+    env_file: .env
+    environment:
+      # Override host values from .env: inside the network Postgres is db:5432
+      - DB_HOST=db
+      - DB_PORT=5432
+    ports:
+      - "${API_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    networks:
+      - listings_network
+    depends_on:
+      db:
+        condition: service_healthy
+  
+volumes:
+  db_data:
+
+networks:
+  listings_network:
+    driver: bridge

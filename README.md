@@ -41,7 +41,10 @@ cp .env.example .env
 3. Налаштуйте `.env`:
 
 ```env
-DATABASE_URL=postgresql://postgres:password@localhost:5432/announcements?schema=public
+POSTGRES_USER=your_postgres_user
+POSTGRES_PASSWORD=your_postgres_password
+POSTGRES_DB=announcements
+DB_PORT=5432
 JWT_SECRET=your-secret-key-at-least-256-bits-long
 ```
 
