@@ -25,7 +25,7 @@ model User {
   password String
   createdAt DateTime @default(now())
 
-  refreshTokens RefreshToken[]
+  refreshToken RefreshToken?
   announcements Announcement[]
 }
 
@@ -35,8 +35,6 @@ model RefreshToken {
   userId Int @unique
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
 }
 
 model Announcement {
