@@ -45,19 +45,24 @@ POSTGRES_USER=your_postgres_user
 POSTGRES_PASSWORD=your_postgres_password
 POSTGRES_DB=announcements
 DB_PORT=5432
+API_PORT=3000
 JWT_SECRET=your-secret-key-at-least-256-bits-long
 ```
 
-4. Застосуйте міграцію:
+4. Запустіть проект (PostgreSQL + API) через Docker Compose:
 
 ```bash
-npm run prisma:migrate
+docker compose up --build
 ```
 
-5. Запустіть проект:
+Для розробки з hot reload замість цього використовуйте `docker compose watch`.
+
+При старті контейнер `api` сам виконує `prisma generate` та `prisma migrate deploy`, тож окремо застосовувати міграції не потрібно.
+
+5. Після зміни `schema.prisma` створіть нову міграцію з хоста (база доступна на `localhost:${DB_PORT}`):
 
 ```bash
-npm run dev
+npm run prisma:migrate -- --name <migration_name>
 ```
 
 ## Маршрути
@@ -69,7 +74,7 @@ npm run dev
 | POST  | `/auth/register` | Реєстрація користувача        | Ні   |
 | POST  | `/auth/login`    | Вхід користувача              | Ні   |
 | POST  | `/auth/refresh`  | Оновлення токенів             | Ні   |
-| POST  | `/auth/logout`   | Вихід                         | Ні   |
+| POST  | `/auth/logout`   | Вихід                         | Так   |
 | GET   | `/auth/me`       | Профіль поточного користувача | Так  |
 
 ### Оголошення
@@ -135,6 +140,9 @@ boilerplate/
 │   │   └── announcements.validator.ts
 │   └── openapi.ts
 ├── app.ts
+├── Dockerfile
+├── docker-compose.yml
+├── .dockerignore
 ├── .env.example
 ├── .env
 ├── package.json
@@ -165,7 +173,7 @@ boilerplate/
 
 ## Документація API
 
-Swagger UI доступний за адресою: http://localhost:3000/api-docs
+Swagger UI доступний за адресою: http://localhost:3000/api-docs (порт — `API_PORT` з `.env`)
 
 ## Prisma schema
 
