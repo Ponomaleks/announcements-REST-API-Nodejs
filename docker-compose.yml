@@ -31,14 +31,34 @@ services:
       - DB_PORT=5432
     ports:
       - "${API_PORT:-3000}:3000"
-    volumes:
-      - .:/app
-      - /app/node_modules
     networks:
       - listings_network
     depends_on:
       db:
         condition: service_healthy
+    # Dev mode: run with `docker compose watch`. Files are copied into the
+    # container (Windows bind mounts don't deliver change events to node --watch).
+    # .dockerignore rules apply, so node_modules/generated/.env are never synced.
+    develop:
+      watch:
+        # Source code: copy changes in, node --watch restarts the app
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - prisma/
+            - package.json
+            - package-lock.json
+        # Schema/migrations: copy and restart the container so `command`
+        # re-runs prisma generate + migrate deploy
+        - action: sync+restart
+          path: ./prisma
+          target: /app/prisma
+        # Dependencies changed: rebuild the image (npm ci)
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: package-lock.json
   
 volumes:
   db_data:

@@ -4,6 +4,8 @@ import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
 
 import { generateOpenApiDocument } from "./src/openapi.ts";
+import authRouter from "./src/routes/auth.routes.ts";
+import announcementsRouter from "./src/routes/announcements.routes.ts";
 
 const app = express();
 
@@ -12,8 +14,16 @@ app.use(cookieParser());
 const openApiDocument = generateOpenApiDocument();
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
+app.use('/health', (_req: Request, res: Response) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.use('/auth', authRouter);
+app.use('/announcements', announcementsRouter);
+
 // 404 Not Found handler - must be after all routes
 app.use((_req: Request, res: Response) => {
+  console.warn(`404 Not Found: ${_req.method} ${_req.originalUrl}`);
   res.status(404).json({ error: "Not found" });
 });
 
