@@ -21,9 +21,10 @@ export function generateOpenApiDocument() {
   return generator.generateDocument({
     openapi: "3.0.0",
     info: {
-      title: "Your API",
+      title: "Announcements Board API",
       version: "1.0.0",
-      description: "REST API for your project",
+      description:
+        "REST API for an announcements board: JWT authentication with refresh tokens, announcements CRUD with image upload",
     },
     servers: [{ url: "http://localhost:3000" }],
   });
