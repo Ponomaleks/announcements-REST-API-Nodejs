@@ -1,7 +1,7 @@
 import { type Request, type Response } from "express";
 import bcrypt from "bcrypt";
 
-import { prisma } from "../prisma.ts";
+import prisma from "../../prisma/client.ts";
 
 import {
   type RegisterBody,

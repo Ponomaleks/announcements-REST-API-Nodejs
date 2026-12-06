@@ -6,7 +6,7 @@ import {
   type CreateAnnouncementBody,
 } from "./../validators/announcements.validator.ts";
 
-import { prisma } from "../prisma.ts";
+import prisma from "../../prisma/client.ts";
 
 type ParamsLocals = { params: AnnouncementParams };
 

@@ -1,7 +1,7 @@
 import { type Request, type Response, type NextFunction } from "express";
 
 import { verifyToken } from "../utils/jwt.ts";
-import {prisma} from "../prisma.ts";
+import prisma from "../../prisma/client.ts";
 
 const authenticate = async(req: Request, res: Response, next: NextFunction)=> {
     const {authorization} = req.headers;
