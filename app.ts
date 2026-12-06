@@ -3,6 +3,7 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 
 import { generateOpenApiDocument } from "./src/openapi.ts";
 import "./src/docs/auth.docs.ts";
@@ -12,6 +13,7 @@ import announcementsRouter from "./src/routes/announcements.routes.ts";
 
 const app = express();
 
+app.use(helmet());
 app.use(express.json());
 app.use(cookieParser());
 const openApiDocument = generateOpenApiDocument();
