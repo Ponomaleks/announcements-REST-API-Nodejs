@@ -3,7 +3,6 @@ import { z } from "zod";
 import { registry } from "../openapi.ts";
 import {
   createAnnouncementSchema,
-  updateAnnouncementSchema,
   getAnnouncementsQuerySchema,
   announcementParamsSchema,
 } from "../validators/announcements.validator.ts";
@@ -15,6 +14,7 @@ const AnnouncementSchema = registry.register(
     id: z.number().int(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    imageUrl: z.string().nullable(),
     user: UserSchema,
   }),
 );
@@ -33,6 +33,22 @@ const json = <T extends z.ZodType>(schema: T) => ({
   content: { "application/json": { schema } },
 });
 
+// zod-to-openapi has no file type: format "binary" gives a file picker in Swagger UI
+const imageField = {
+  image: z
+    .string()
+    .openapi({ type: "string", format: "binary", description: "Image file (image/*, up to 5 MB)" })
+    .optional(),
+};
+
+// Same fields as JSON or as multipart/form-data with an optional image
+const jsonOrMultipart = <T extends z.ZodObject>(schema: T) => ({
+  content: {
+    "application/json": { schema },
+    "multipart/form-data": { schema: schema.extend(imageField) },
+  },
+});
+
 const unauthorized = {
   description: "Missing or invalid access token",
   ...json(ErrorSchema),
@@ -45,6 +61,11 @@ const forbidden = {
 const validationFailed = {
   description: "Validation failed",
   ...json(ValidationErrorSchema),
+};
+const invalidBodyOrFile = {
+  description:
+    "Validation failed, or invalid image: not image/*, larger than 5 MB, file field other than `image`",
+  ...json(z.union([ValidationErrorSchema, ErrorSchema])),
 };
 
 registry.registerPath({
@@ -78,10 +99,10 @@ registry.registerPath({
   tags: ["Announcements"],
   summary: "Create an announcement (author is taken from the token)",
   security: [{ bearerAuth: [] }],
-  request: { body: json(createAnnouncementSchema) },
+  request: { body: jsonOrMultipart(createAnnouncementSchema) },
   responses: {
     201: { description: "Created announcement", ...json(AnnouncementSchema) },
-    400: validationFailed,
+    400: invalidBodyOrFile,
     401: unauthorized,
   },
 });
@@ -90,15 +111,15 @@ registry.registerPath({
   method: "patch",
   path: "/announcements/{id}",
   tags: ["Announcements"],
-  summary: "Partially update own announcement (at least one field)",
+  summary: "Partially update own announcement (at least one field or an image)",
   security: [{ bearerAuth: [] }],
   request: {
     params: announcementParamsSchema,
-    body: json(updateAnnouncementSchema),
+    body: jsonOrMultipart(createAnnouncementSchema.partial()),
   },
   responses: {
     200: { description: "Updated announcement", ...json(AnnouncementSchema) },
-    400: validationFailed,
+    400: invalidBodyOrFile,
     401: unauthorized,
     403: forbidden,
     404: notFound,

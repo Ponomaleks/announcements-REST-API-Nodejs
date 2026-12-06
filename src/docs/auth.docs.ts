@@ -41,6 +41,12 @@ const json = <T extends z.ZodType>(schema: T) => ({
   content: { "application/json": { schema } },
 });
 
+// Rate limit applies to every /auth route
+const tooManyRequests = {
+  description: "Too many requests: limit is 10 per 15 minutes per IP",
+  ...json(ErrorSchema),
+};
+
 registry.registerPath({
   method: "post",
   path: "/auth/register",
@@ -51,6 +57,7 @@ registry.registerPath({
     201: { description: "User created, token pair issued", ...json(AuthResponseSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
     409: { description: "Username or email already taken", ...json(ErrorSchema) },
+    429: tooManyRequests,
   },
 });
 
@@ -64,6 +71,7 @@ registry.registerPath({
     200: { description: "Token pair issued", ...json(AuthResponseSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
     401: { description: "Invalid credentials", ...json(ErrorSchema) },
+    429: tooManyRequests,
   },
 });
 
@@ -77,6 +85,7 @@ registry.registerPath({
     200: { description: "New token pair", ...json(TokensSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
     401: { description: "Refresh token invalid, expired or revoked", ...json(ErrorSchema) },
+    429: tooManyRequests,
   },
 });
 
@@ -89,6 +98,7 @@ registry.registerPath({
   responses: {
     204: { description: "Logged out" },
     401: { description: "Missing or invalid access token", ...json(ErrorSchema) },
+    429: tooManyRequests,
   },
 });
 
@@ -104,5 +114,6 @@ registry.registerPath({
       ...json(UserSchema.extend({ createdAt: z.string() })),
     },
     401: { description: "Missing or invalid access token", ...json(ErrorSchema) },
+    429: tooManyRequests,
   },
 });
