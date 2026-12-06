@@ -4,6 +4,8 @@ import type { NextFunction, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
+import cors from "cors";
+import createHttpError from "http-errors";
 
 import { generateOpenApiDocument } from "./src/openapi.ts";
 import "./src/docs/auth.docs.ts";
@@ -13,7 +15,30 @@ import announcementsRouter from "./src/routes/announcements.routes.ts";
 
 const app = express();
 
+const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (allowedOrigins.length === 0) {
+  console.warn("ALLOWED_ORIGINS is empty: all browser requests with Origin will be rejected");
+}
+
 app.use(helmet());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Requests without Origin (curl, Postman, server-to-server) are allowed
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      callback(createHttpError(403, "Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 86400,
+  }),
+);
 app.use(express.json());
 app.use(cookieParser());
 const openApiDocument = generateOpenApiDocument();
