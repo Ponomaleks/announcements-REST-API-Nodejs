@@ -24,9 +24,9 @@ const TokensSchema = z.object({
 
 const AuthResponseSchema = TokensSchema.extend({ user: UserSchema });
 
-export const MessageSchema = registry.register(
-  "MessageError",
-  z.object({ message: z.string() }),
+export const ErrorSchema = registry.register(
+  "Error",
+  z.object({ error: z.string() }),
 );
 
 export const ValidationErrorSchema = registry.register(
@@ -50,7 +50,7 @@ registry.registerPath({
   responses: {
     201: { description: "User created, token pair issued", ...json(AuthResponseSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
-    409: { description: "Username or email already taken", ...json(MessageSchema) },
+    409: { description: "Username or email already taken", ...json(ErrorSchema) },
   },
 });
 
@@ -63,7 +63,7 @@ registry.registerPath({
   responses: {
     200: { description: "Token pair issued", ...json(AuthResponseSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
-    401: { description: "Invalid credentials", ...json(MessageSchema) },
+    401: { description: "Invalid credentials", ...json(ErrorSchema) },
   },
 });
 
@@ -76,7 +76,7 @@ registry.registerPath({
   responses: {
     200: { description: "New token pair", ...json(TokensSchema) },
     400: { description: "Validation failed", ...json(ValidationErrorSchema) },
-    401: { description: "Refresh token invalid, expired or revoked", ...json(MessageSchema) },
+    401: { description: "Refresh token invalid, expired or revoked", ...json(ErrorSchema) },
   },
 });
 
@@ -88,7 +88,7 @@ registry.registerPath({
   security: [{ bearerAuth: [] }],
   responses: {
     204: { description: "Logged out" },
-    401: { description: "Missing or invalid access token", ...json(MessageSchema) },
+    401: { description: "Missing or invalid access token", ...json(ErrorSchema) },
   },
 });
 
@@ -103,6 +103,6 @@ registry.registerPath({
       description: "Current user without password",
       ...json(UserSchema.extend({ createdAt: z.string() })),
     },
-    401: { description: "Missing or invalid access token", ...json(MessageSchema) },
+    401: { description: "Missing or invalid access token", ...json(ErrorSchema) },
   },
 });

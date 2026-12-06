@@ -28,7 +28,7 @@ export const register = async (
   });
   if (userWithUsername) {
     return res.status(409).json({
-      message: `Username or email already taken`,
+      error: `Username or email already taken`,
     });
   }
 
@@ -40,7 +40,7 @@ export const register = async (
 
   if (userWithEmail) {
     return res.status(409).json({
-      message: `Username or email already taken`,
+      error: `Username or email already taken`,
     });
   }
 
@@ -94,13 +94,13 @@ export const login = async (req: Request<{}, {}, LoginBody>, res: Response) => {
 
   if (!user) {
     return res.status(401).json({
-      message: `Invalid credentials`,
+      error: `Invalid credentials`,
     });
   }
   const isValidPassword = await bcrypt.compare(password, user.password);
   if (!isValidPassword) {
     return res.status(401).json({
-      message: `Invalid credentials`,
+      error: `Invalid credentials`,
     });
   }
   const accessToken = createAccessToken(user.id);
@@ -139,7 +139,7 @@ export const refresh = async (
   const { data, error } = verifyToken(oldRefreshToken);
   if (error || data.type !== "refresh") {
     return res.status(401).json({
-      message: "refresh token invalid or expired",
+      error: "refresh token invalid or expired",
     });
   }
   const storedToken = await prisma.refreshToken.findUnique({
@@ -150,7 +150,7 @@ export const refresh = async (
 
   if (!storedToken) {
     return res.status(401).json({
-      message: "Invalid refresh token",
+      error: "Invalid refresh token",
     });
   }
 

@@ -7,7 +7,7 @@ import {
   getAnnouncementsQuerySchema,
   announcementParamsSchema,
 } from "../validators/announcements.validator.ts";
-import { UserSchema, MessageSchema, ValidationErrorSchema } from "./auth.docs.ts";
+import { UserSchema, ErrorSchema, ValidationErrorSchema } from "./auth.docs.ts";
 
 const AnnouncementSchema = registry.register(
   "Announcement",
@@ -29,18 +29,13 @@ const AnnouncementListSchema = z.object({
   }),
 });
 
-const ErrorSchema = registry.register(
-  "Error",
-  z.object({ error: z.string() }),
-);
-
 const json = <T extends z.ZodType>(schema: T) => ({
   content: { "application/json": { schema } },
 });
 
 const unauthorized = {
   description: "Missing or invalid access token",
-  ...json(MessageSchema),
+  ...json(ErrorSchema),
 };
 const notFound = { description: "Announcement not found", ...json(ErrorSchema) };
 const forbidden = {
