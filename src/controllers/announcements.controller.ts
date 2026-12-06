@@ -7,10 +7,23 @@ import {
 } from "./../validators/announcements.validator.ts";
 
 import prisma from "../../prisma/client.ts";
+import { uploadToCloudinary } from "../utils/cloudinary.ts";
+import { removeTempFile } from "../middleware/upload.ts";
 
 type ParamsLocals = { params: AnnouncementParams };
 
 const PER_PAGE = 10;
+
+const uploadImage = async (req: Request): Promise<string | undefined> => {
+  if (!req.file) return undefined;
+  try {
+    const imageUrl = await uploadToCloudinary(req.file.path);
+    req.log.info({ userId: req.user!.id, imageUrl }, "Image uploaded");
+    return imageUrl;
+  } finally {
+    await removeTempFile(req.file.path);
+  }
+};
 
 // Response shape: author as a nested `user` object instead of `userId`
 const withAuthor = {
@@ -78,13 +91,19 @@ export const createAnnouncement = async (
   res: Response,
 ) => {
   const { id: userId } = req.user!;
+  const imageUrl = await uploadImage(req);
   const newAnnouncement = await prisma.announcement.create({
     ...withAuthor,
     data: {
       ...req.body,
+      imageUrl,
       userId,
     },
   });
+  req.log.info(
+    { announcementId: newAnnouncement.id, userId },
+    "Announcement created",
+  );
   res.status(201).json(newAnnouncement);
 };
 
@@ -114,10 +133,13 @@ export const updateAnnouncementById = async (
 ) => {
   if (!(await checkOwnership(req, res))) return;
 
+  const { hasImage, ...fields } = req.body;
+  const imageUrl = await uploadImage(req);
+
   const updatedAnnouncement = await prisma.announcement.update({
     ...withAuthor,
     where: { id: res.locals.params.id },
-    data: req.body,
+    data: { ...fields, imageUrl },
   });
   res.json(updatedAnnouncement);
 };

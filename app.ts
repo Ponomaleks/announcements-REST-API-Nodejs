@@ -7,6 +7,7 @@ import helmet from "helmet";
 import cors from "cors";
 import createHttpError from "http-errors";
 import { pinoHttp } from "pino-http";
+import multer from "multer";
 
 import logger from "./src/logger.ts";
 import { generateOpenApiDocument } from "./src/openapi.ts";
@@ -83,6 +84,12 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
         body: ["Invalid JSON format in request body"],
       },
     });
+  }
+
+  // LIMIT_FILE_SIZE, LIMIT_UNEXPECTED_FILE, etc.
+  if (err instanceof multer.MulterError) {
+    req.log.warn({ err: err.message, code: err.code, status: 400 }, "Request failed");
+    return res.status(400).json({ error: err.message });
   }
 
   if (err.status && err.status >= 400 && err.status < 500) {
