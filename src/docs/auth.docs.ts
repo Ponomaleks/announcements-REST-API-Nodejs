@@ -101,7 +101,7 @@ registry.registerPath({
   responses: {
     200: {
       description: "Current user without password",
-      ...json(z.object({ user: UserSchema.extend({ createdAt: z.string() }) })),
+      ...json(UserSchema.extend({ createdAt: z.string() })),
     },
     401: { description: "Missing or invalid access token", ...json(MessageSchema) },
   },

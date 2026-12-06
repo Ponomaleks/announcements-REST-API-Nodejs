@@ -173,9 +173,7 @@ export const refresh = async (
 };
 
 export const getMe = async (req: Request, res: Response) => {
-  res.json({
-    user: req.user
-  });
+  res.json(req.user);
 }
 
 export const logout = async (req: Request, res: Response) => {
