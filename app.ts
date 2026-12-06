@@ -124,8 +124,13 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  logger.info(
-    `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
-  );
-});
+// Vitest imports app for supertest: no real server there
+if (!process.env.VITEST) {
+  app.listen(PORT, () => {
+    logger.info(
+      `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
+    );
+  });
+}
+
+export default app;
