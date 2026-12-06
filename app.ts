@@ -15,6 +15,7 @@ import "./src/docs/auth.docs.ts";
 import "./src/docs/announcements.docs.ts";
 import authRouter from "./src/routes/auth.routes.ts";
 import announcementsRouter from "./src/routes/announcements.routes.ts";
+import { scheduleOrphanImagesCleanup } from "./src/jobs/cleanup-orphan-images.ts";
 
 const app = express();
 
@@ -124,13 +125,14 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = process.env.PORT || 3000;
 
-// Vitest imports app for supertest: no real server there
+// Vitest imports app for supertest: no real server and no cron there
 if (!process.env.VITEST) {
   app.listen(PORT, () => {
     logger.info(
       `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
     );
   });
+  scheduleOrphanImagesCleanup();
 }
 
 export default app;

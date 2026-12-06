@@ -29,6 +29,7 @@ REST API для дошки оголошень з JWT-автентифікаці�
 | pino, pino-http, pino-pretty   | Логування                       |
 | multer                         | Прийом файлів (multipart)       |
 | cloudinary                     | Зберігання фото оголошень       |
+| node-cron                      | Щоденна очистка фото-сиріт      |
 | Vitest, supertest              | Unit- та integration-тести      |
 
 ## Встановлення
@@ -61,6 +62,7 @@ CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 # CLOUDINARY_FOLDER=announcements
+# CLEANUP_CRON=0 3 * * *
 ```
 
 | Змінна              | Обов'язкова | Опис                                                                                     |
@@ -69,7 +71,8 @@ CLOUDINARY_API_SECRET=your_api_secret
 | `NODE_ENV`          | ні          | `production` — JSON-логи; інше значення або відсутність — dev (pino-pretty)              |
 | `LOG_LEVEL`         | ні          | Рівень логів; за замовчуванням `debug` у dev і `info` у production                       |
 | `CLOUDINARY_*`      | для фото    | Ключі Cloudinary. Без них API працює, але запит з фото поверне 500                       |
-| `CLOUDINARY_FOLDER` | ні          | Папка на Cloudinary, за замовчуванням `announcements`                                    |
+| `CLOUDINARY_FOLDER` | ні          | Папка на Cloudinary, за замовчуванням `announcements`. Окрема папка на кожне середовище  |
+| `CLEANUP_CRON`      | ні          | Вмикає очистку фото-сиріт і задає розклад (cron, Europe/Kyiv), напр. `0 3 * * *`. Порожньо — вимкнено |
 
 `http://localhost:3000` в `ALLOWED_ORIGINS` потрібен самому Swagger UI. Якщо API працює на іншому порту (`API_PORT` / `PORT` ≠ `3000`), змініть і `ALLOWED_ORIGINS`, і `servers` в `src/openapi.ts`.
 
@@ -194,9 +197,25 @@ curl -X POST http://localhost:3000/announcements \
 
 Помилки файлу (не зображення, більше 5 МБ, поле з іншою назвою) → `400 { "error": "..." }`.
 
+При заміні фото через PATCH і при видаленні оголошення старе фото видаляється з Cloudinary — після запису в БД і вже після відповіді клієнту. Помилка видалення не впливає на відповідь, а лише пишеться в лог.
+
+### Очистка фото-сиріт
+
+Фото може залишитися на Cloudinary без запису в БД («сирота»): наприклад, якщо Cloudinary був недоступний під час видалення або процес зупинився одразу після відповіді. Їх прибирає задача `node-cron`. Вона **вимкнена за замовчуванням**, бо видаляє файли з Cloudinary: щоб увімкнути, задайте розклад у `CLEANUP_CRON` (наприклад, `0 3 * * *` — щодня о 03:00 за Києвом). Задача запускається лише за розкладом, не при старті сервера. Кожен запуск:
+
+1. бере всі фото з папки `CLOUDINARY_FOLDER` на Cloudinary і всі `imageUrl` з БД;
+2. видаляє фото, яких немає в БД і які старші за 1 годину (свіжі можуть належати запиту, що ще зберігає запис).
+
+Задача нічого не видаляє, якщо хоч один `imageUrl` у БД не вдалося розібрати, або якщо в БД немає жодного фото, а в папці є старі (наприклад, після `migrate reset` чи при спільній папці з іншим середовищем). Тому папка `CLOUDINARY_FOLDER` має належати лише одній БД.
+
+Задача не планується, якщо `CLEANUP_CRON` порожній, не задані `CLOUDINARY_*` або вираз невалідний — причину видно в лозі при старті. Під Vitest cron не стартує.
+
 ## Тести
 
-Vitest + supertest: unit-тести JWT і bcrypt, integration-тести `POST /auth/register` (201) і `POST /auth/login` з невірним паролем (401).
+Vitest + supertest:
+
+- `tests/auth.test.ts` — unit-тести JWT і bcrypt, integration-тести `POST /auth/register` (201) і `POST /auth/login` з невірним паролем (401);
+- `tests/cleanup.test.ts` — unit-тести пошуку фото-сиріт і розбору `public_id` з URL Cloudinary (без БД і Cloudinary).
 
 Integration-тести працюють з реальною БД з `.env`, тому спершу запустіть PostgreSQL і застосуйте міграції:
 
@@ -224,6 +243,9 @@ boilerplate/
 │   ├── docs/                 # OpenAPI-опис маршрутів
 │   │   ├── auth.docs.ts
 │   │   └── announcements.docs.ts
+│   ├── jobs/
+│   │   ├── cleanup-orphan-images.ts  # cron-задача очистки фото-сиріт
+│   │   └── orphans.ts        # чиста логіка пошуку сиріт
 │   ├── middleware/
 │   │   ├── authenticate.ts
 │   │   ├── upload.ts         # multer: прийом фото, прибирання тимчасових файлів
@@ -234,7 +256,7 @@ boilerplate/
 │   ├── types/
 │   │   └── express.d.ts      # req.user
 │   ├── utils/
-│   │   ├── cloudinary.ts     # завантаження фото на Cloudinary
+│   │   ├── cloudinary.ts     # завантаження і видалення фото на Cloudinary
 │   │   └── jwt.ts            # створення та перевірка JWT
 │   ├── validators/
 │   │   ├── auth.validator.ts
@@ -242,7 +264,8 @@ boilerplate/
 │   ├── logger.ts             # pino-логер
 │   └── openapi.ts
 ├── tests/
-│   └── auth.test.ts
+│   ├── auth.test.ts
+│   └── cleanup.test.ts
 ├── uploads/                  # тимчасові файли multer (не в git)
 ├── app.ts
 ├── Dockerfile

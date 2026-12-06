@@ -12,6 +12,11 @@ cloudinary.config({
   api_secret: CLOUDINARY_API_SECRET,
 });
 
+export { cloudinary };
+
+export const isCloudinaryConfigured = () =>
+  Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET);
+
 // Separate folder per environment; trim slashes, empty -> "announcements"
 export const CLOUDINARY_FOLDER =
   (process.env.CLOUDINARY_FOLDER ?? "").replace(/^\/+|\/+$/g, "") ||
@@ -19,7 +24,7 @@ export const CLOUDINARY_FOLDER =
 
 // Throws on use, not on import: the app and tests must work without Cloudinary
 export const uploadToCloudinary = async (path: string): Promise<string> => {
-  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
+  if (!isCloudinaryConfigured()) {
     throw new Error(
       "Missing CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY or CLOUDINARY_API_SECRET",
     );
