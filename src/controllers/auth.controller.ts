@@ -77,6 +77,8 @@ export const register = async (
 
   const accessToken = createAccessToken(user.id);
 
+  req.log.info({ userId: user.id }, "User registered");
+
   res.status(201).json({
     user,
     accessToken,
@@ -93,12 +95,14 @@ export const login = async (req: Request<{}, {}, LoginBody>, res: Response) => {
   });
 
   if (!user) {
+    req.log.warn({ username, reason: "user_not_found" }, "Failed login attempt");
     return res.status(401).json({
       error: `Invalid credentials`,
     });
   }
   const isValidPassword = await bcrypt.compare(password, user.password);
   if (!isValidPassword) {
+    req.log.warn({ username, reason: "invalid_password" }, "Failed login attempt");
     return res.status(401).json({
       error: `Invalid credentials`,
     });
@@ -118,6 +122,8 @@ export const login = async (req: Request<{}, {}, LoginBody>, res: Response) => {
       token: refreshToken,
     },
   });
+
+  req.log.info({ userId: user.id }, "User logged in");
 
   res.json({
     user: {
