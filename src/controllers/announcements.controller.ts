@@ -7,7 +7,7 @@ import {
 } from "./../validators/announcements.validator.ts";
 
 import prisma from "../../prisma/client.ts";
-import { uploadToCloudinary } from "../utils/cloudinary.ts";
+import { uploadToCloudinary, deleteFromCloudinary } from "../utils/cloudinary.ts";
 import { removeTempFile } from "../middleware/upload.ts";
 
 type ParamsLocals = { params: AnnouncementParams };
@@ -110,48 +110,73 @@ export const createAnnouncement = async (
 const checkOwnership = async (
   req: Request,
   res: Response<unknown, ParamsLocals>,
-): Promise<boolean> => {
+) => {
   const { id } = res.locals.params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { userId: true },
+    select: { userId: true, imageUrl: true },
   });
   if (!announcement) {
     res.status(404).json({ error: "Announcement not found" });
-    return false;
+    return null;
   }
   if (announcement.userId !== req.user!.id) {
     res.status(403).json({ error: "Access denied" });
-    return false;
+    return null;
   }
-  return true;
+  return announcement;
+};
+
+// Called after the DB change (if the DB fails, it still points to a working image)
+// and after the response: never throws, so it is safe to run without await
+const deleteImage = async (
+  req: Request,
+  announcementId: number,
+  imageUrl: string | null,
+) => {
+  if (!imageUrl) return;
+  if (await deleteFromCloudinary(imageUrl, req.log)) {
+    req.log.info({ announcementId, imageUrl }, "Image deleted");
+  }
 };
 
 export const updateAnnouncementById = async (
   req: Request,
   res: Response<unknown, ParamsLocals>,
 ) => {
-  if (!(await checkOwnership(req, res))) return;
+  const announcement = await checkOwnership(req, res);
+  if (!announcement) return;
 
+  const { id } = res.locals.params;
   const { hasImage, ...fields } = req.body;
   const imageUrl = await uploadImage(req);
 
   const updatedAnnouncement = await prisma.announcement.update({
     ...withAuthor,
-    where: { id: res.locals.params.id },
+    where: { id },
     data: { ...fields, imageUrl },
   });
+
   res.json(updatedAnnouncement);
+
+  if (imageUrl && announcement.imageUrl !== imageUrl) {
+    void deleteImage(req, id, announcement.imageUrl);
+  }
 };
 
 export const deleteAnnouncementById = async (
   req: Request,
   res: Response<unknown, ParamsLocals>,
 ) => {
-  if (!(await checkOwnership(req, res))) return;
+  const announcement = await checkOwnership(req, res);
+  if (!announcement) return;
 
+  const { id } = res.locals.params;
   await prisma.announcement.delete({
-    where: { id: res.locals.params.id },
+    where: { id },
   });
+
   res.status(204).end();
+
+  void deleteImage(req, id, announcement.imageUrl);
 };
