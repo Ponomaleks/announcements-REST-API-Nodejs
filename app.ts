@@ -6,7 +6,9 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import cors from "cors";
 import createHttpError from "http-errors";
+import { pinoHttp } from "pino-http";
 
+import logger from "./src/logger.ts";
 import { generateOpenApiDocument } from "./src/openapi.ts";
 import "./src/docs/auth.docs.ts";
 import "./src/docs/announcements.docs.ts";
@@ -21,9 +23,24 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
   .filter(Boolean);
 
 if (allowedOrigins.length === 0) {
-  console.warn("ALLOWED_ORIGINS is empty: all browser requests with Origin will be rejected");
+  logger.warn("ALLOWED_ORIGINS is empty: all browser requests with Origin will be rejected");
 }
 
+// First middleware: logs every request, including ones rejected by CORS
+app.use(
+  pinoHttp({
+    logger,
+    serializers: {
+      req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+      res: (res) => ({ statusCode: res.statusCode }),
+    },
+    customLogLevel: (_req, res, err) => {
+      if (err || res.statusCode >= 500) return "error";
+      if (res.statusCode >= 400) return "warn";
+      return "info";
+    },
+  }),
+);
 app.use(helmet());
 app.use(
   cors({
@@ -51,17 +68,15 @@ app.use('/health', (_req: Request, res: Response) => {
 app.use('/auth', authRouter);
 app.use('/announcements', announcementsRouter);
 
-// 404 Not Found handler - must be after all routes
+// 404 Not Found handler - must be after all routes (pino-http logs it as warn)
 app.use((_req: Request, res: Response) => {
-  console.warn(`404 Not Found: ${_req.method} ${_req.originalUrl}`);
   res.status(404).json({ error: "Not found" });
 });
 
-// Error handling middleware
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
-
+// Error handling middleware: 4xx -> warn, 500 -> error with stack
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   if (err.type === "entity.parse.failed") {
+    req.log.warn({ err: err.message, status: 400 }, "Request failed");
     return res.status(400).json({
       error: "Validation failed",
       details: {
@@ -71,28 +86,39 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   }
 
   if (err.status && err.status >= 400 && err.status < 500) {
+    req.log.warn({ err: err.message, status: err.status }, "Request failed");
     return res.status(err.status).json({ error: err.message });
   }
 
+  const logPrismaError = (status: number) =>
+    req.log.warn(
+      { err: err.message, status, code: err.code, meta: err.meta },
+      "Request failed",
+    );
+
   if (err.code === "P2025") {
+    logPrismaError(404);
     return res.status(404).json({ error: "Resource not found" });
   }
 
   if (err.code === "P2002") {
+    logPrismaError(409);
     return res.status(409).json({ error: "Unique constraint violation" });
   }
 
   if (err.code === "P2003") {
+    logPrismaError(400);
     return res.status(400).json({ error: "Foreign key constraint failed" });
   }
 
+  req.log.error(err);
   res.status(500).json({ error: "Internal server error" });
 });
 
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-  console.log(
+  logger.info(
     `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
   );
 });
