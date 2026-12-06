@@ -65,6 +65,20 @@ docker compose up --build
 npm run prisma:migrate -- --name <migration_name>
 ```
 
+### Запуск без Docker (API на хості)
+
+API можна запускати локально, а в Docker тримати лише PostgreSQL. Змінні з `.env` підвантажуються першим імпортом в `app.ts` (`import "dotenv/config"`).
+
+```bash
+npm install
+docker compose up -d db        # або власний PostgreSQL на DB_HOST:DB_PORT
+npx prisma generate
+npx prisma migrate deploy
+npm run dev
+```
+
+Локально сервер слухає порт зі змінної `PORT` (за замовчуванням `3000`), а `API_PORT` використовується лише для прокидання порту в Docker Compose.
+
 ## Маршрути
 
 ### Auth
@@ -123,18 +137,26 @@ PATCH використовує ті ж правила валідації, але
 boilerplate/
 ├── prisma/
 │   ├── schema.prisma
-│   ├── client.ts
+│   ├── client.ts             # єдиний екземпляр Prisma Client
+│   ├── database-url.ts       # збирає DATABASE_URL з POSTGRES_* змінних
 │   └── migrations/
 ├── src/
 │   ├── controllers/
 │   │   ├── auth.controller.ts
 │   │   └── announcements.controller.ts
+│   ├── docs/                 # OpenAPI-опис маршрутів
+│   │   ├── auth.docs.ts
+│   │   └── announcements.docs.ts
 │   ├── middleware/
 │   │   ├── authenticate.ts
 │   │   └── validate.ts
 │   ├── routes/
 │   │   ├── auth.routes.ts
 │   │   └── announcements.routes.ts
+│   ├── types/
+│   │   └── express.d.ts      # req.user
+│   ├── utils/
+│   │   └── jwt.ts            # створення та перевірка JWT
 │   ├── validators/
 │   │   ├── auth.validator.ts
 │   │   └── announcements.validator.ts
@@ -166,14 +188,56 @@ boilerplate/
 
 | Команда                   | Опис                                 |
 | ------------------------- | ------------------------------------ |
-| `npm run dev`             | Запуск з hot reload (`node --watch`) |
+| `npm run dev`             | Запуск з hot reload (`tsx --watch`)  |
 | `npm start`               | Запуск у виробничому режимі          |
 | `npm run prisma:migrate`  | Створення та застосування міграцій   |
 | `npm run prisma:generate` | Генерація Prisma Client              |
 
 ## Документація API
 
-Swagger UI доступний за адресою: http://localhost:3000/api-docs (порт — `API_PORT` з `.env`)
+Swagger UI доступний за адресою: http://localhost:3000/api-docs (у Docker порт — `API_PORT` з `.env`, локально — `PORT`)
+
+## Формат відповідей
+
+### GET /auth/me
+
+Профіль поточного користувача повертається на верхньому рівні, без пароля:
+
+```json
+{
+  "id": 1,
+  "username": "john",
+  "email": "john@example.com",
+  "name": "John",
+  "createdAt": "2026-12-06T03:10:26.015Z"
+}
+```
+
+### Помилки
+
+Усі помилки мають однаковий формат:
+
+```json
+{ "error": "Invalid credentials" }
+```
+
+Помилки валідації (400) містять ще й деталі від Zod:
+
+```json
+{
+  "error": "Validation failed",
+  "details": [{ "code": "too_small", "path": ["title"], "message": "..." }]
+}
+```
+
+| Код | Коли                                                                     |
+| --- | ------------------------------------------------------------------------ |
+| 400 | Невалідне тіло, параметри чи query                                       |
+| 401 | Немає токена, токен невалідний/прострочений, невірні облікові дані       |
+| 403 | Спроба змінити чи видалити чуже оголошення (`Access denied`)             |
+| 404 | Оголошення не знайдено або невідомий маршрут                             |
+| 409 | `username` або `email` уже зайняті                                       |
+| 500 | Внутрішня помилка сервера                                                |
 
 ## Prisma schema
 
